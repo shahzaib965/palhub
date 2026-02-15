@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="settings">
+  <div class="settings-header">
+    <h2>Settings</h2>
+  </div>
+  <div class="settings-shell">
+    <div class="options-grid">
+      <button class="option card glass" data-section="appearance">
+        <div class="icon">🎨</div>
+        <div class="title">Appearance</div>
+        <div class="sub">Theme</div>
+      </button>
+      <button class="option card glass" data-section="account">
+        <div class="icon">👤</div>
+        <div class="title">Account</div>
+        <div class="sub">Username, Email</div>
+      </button>
+      <button class="option card glass" data-section="password">
+        <div class="icon">🔑</div>
+        <div class="title">Password</div>
+        <div class="sub">Change password</div>
+      </button>
+      <button class="option card glass" data-section="session">
+        <div class="icon">🚪</div>
+        <div class="title">Session</div>
+        <div class="sub">Logout</div>
+      </button>
+      <button class="option card glass" data-section="liked">
+        <div class="icon">♥</div>
+        <div class="title">Liked Posts</div>
+        <div class="sub">View likes</div>
+      </button>
+      <button class="option card glass" data-section="saved">
+        <div class="icon">🔖</div>
+        <div class="title">Saved Posts</div>
+        <div class="sub">View saved</div>
+      </button>
+      <button class="option card glass" data-section="blocked">
+        <div class="icon">🚫</div>
+        <div class="title">Blocked Accounts</div>
+        <div class="sub">Manage blocks</div>
+      </button>
+      <button class="option card glass danger" data-section="danger">
+        <div class="icon">⚠</div>
+        <div class="title">Danger Zone</div>
+        <div class="sub">Delete account</div>
+      </button>
+    </div>
+    <div class="panel card glass hidden" id="panel-appearance">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackAppearance">← Back</button>
+        <h3>Appearance</h3>
+      </div>
+      <form id="themeForm">
+        <div class="row">
+          <label>Theme
+            <select id="themeSelect">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <button type="button" class="secondary" id="applyThemeBtn">Apply</button>
+        </div>
+      </form>
+    </div>
+    <div class="panel card glass hidden" id="panel-account">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackAccount">← Back</button>
+        <h3>Account</h3>
+      </div>
+      <form method="post">
+        <input type="hidden" name="action" value="update_account">
+        <input name="username" placeholder="Username" value="{{ current_user.username }}" maxlength="16">
+        <input name="email" placeholder="Email" value="{{ current_user.email }}">
+        <button class="primary" type="submit">Save</button>
+      </form>
+    </div>
+    <div class="panel card glass hidden" id="panel-password">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackPassword">← Back</button>
+        <h3>Password</h3>
+      </div>
+      <form method="post">
+        <input type="hidden" name="action" value="change_password">
+        <input name="current_password" type="password" placeholder="Current password">
+        <input name="new_password" type="password" placeholder="New password" minlength="6" maxlength="11">
+        <button class="primary" type="submit">Change password</button>
+      </form>
+    </div>
+    <div class="panel card glass hidden" id="panel-session">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackSession">← Back</button>
+        <h3>Session</h3>
+      </div>
+      <form method="post" class="row">
+        <input type="hidden" name="action" value="logout">
+        <button class="secondary" type="submit">Logout</button>
+      </form>
+    </div>
+    <div class="panel card glass hidden" id="panel-liked">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackLiked">← Back</button>
+        <h3>Liked Posts</h3>
+        <form method="post">
+          <input type="hidden" name="action" value="clear_likes">
+          <button class="danger" type="submit">Clear Likes</button>
+        </form>
+      </div>
+      {% if liked_posts|length == 0 %}
+      <div class="empty-feed card glass"><h3>No likes yet</h3><p>Like posts to see them here.</p></div>
+      {% else %}
+      <div class="list">
+        {% for p in liked_posts %}
+        <article id="post-{{ p.id }}" class="card glass" data-id="{{ p.id }}" data-owner="{{ '1' if current_user.is_authenticated and current_user.id == p.user_id else '0' }}">
+          <header class="post-header">
+            <div class="left">
+              <img class="avatar" src="{{ url_for('static', filename=(p.author.avatar_path or default_avatar)) }}">
+              <div class="meta">
+                <a href="{{ url_for('profile', username=p.author.username) }}" class="user">@{{ p.author.username }}</a>
+                <time>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+              </div>
+            </div>
+            <div class="right">
+              {% if current_user.is_authenticated %}
+                {% if current_user.id == p.user_id %}
+                <button class="editBtn secondary">Edit</button>
+                {% endif %}
+                {% if current_user.id == p.user_id %}
+                <button class="deleteBtn danger">Delete</button>
+                {% else %}
+                <button class="blockBtn danger">Block</button>
+                {% endif %}
+              {% endif %}
+            </div>
+          </header>
+          <p class="content">{{ p.content }}</p>
+          {% if p.images|length > 1 %}
+          <div class="carousel">
+            {% for img in p.images %}
+            <img src="{{ url_for('static', filename=img.path) }}" class="media">
+            {% endfor %}
+          </div>
+          {% elif p.image_path %}
+          <img src="{{ url_for('static', filename=p.image_path) }}" class="media">
+          {% endif %}
+          {% if p.video_path %}
+          <video src="{{ url_for('static', filename=p.video_path) }}" class="media" controls></video>
+          {% endif %}
+          <footer class="actions">
+            {% set liked = (current_user.is_authenticated and (p.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="likeBtn icon-btn {{ 'liked' if liked else '' }}" data-liked="{{ '1' if liked else '0' }}">♥ <span class="count likeCount">{{ p.likes|length }}</span></button>
+            <button class="commentBtn icon-btn">💬 <span class="count commentCount">{{ p.comments|length }}</span></button>
+            <button class="saveBtn icon-btn">🔖</button>
+            <button class="shareBtn icon-btn">⤴</button>
+          </footer>
+          <div class="comments hidden"></div>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="panel card glass hidden" id="panel-saved">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackSaved">← Back</button>
+        <h3>Saved Posts</h3>
+        <form method="post">
+          <input type="hidden" name="action" value="clear_saved">
+          <button class="danger" type="submit">Unsave All</button>
+        </form>
+      </div>
+      {% if saved_posts|length == 0 %}
+      <div class="empty-feed card glass"><h3>No saved posts</h3><p>Save posts to see them here.</p></div>
+      {% else %}
+      <div class="list">
+        {% for p in saved_posts %}
+        <article id="post-{{ p.id }}" class="card glass" data-id="{{ p.id }}" data-owner="{{ '1' if current_user.is_authenticated and current_user.id == p.user_id else '0' }}">
+          <header class="post-header">
+            <div class="left">
+              <img class="avatar" src="{{ url_for('static', filename=(p.author.avatar_path or default_avatar)) }}">
+              <div class="meta">
+                <a href="{{ url_for('profile', username=p.author.username) }}" class="user">@{{ p.author.username }}</a>
+                <time>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+              </div>
+            </div>
+            <div class="right">
+              {% if current_user.is_authenticated %}
+                {% if current_user.id == p.user_id %}
+                <button class="editBtn secondary">Edit</button>
+                {% endif %}
+                {% if current_user.id == p.user_id %}
+                <button class="deleteBtn danger">Delete</button>
+                {% else %}
+                <button class="blockBtn danger">Block</button>
+                {% endif %}
+              {% endif %}
+            </div>
+          </header>
+          <p class="content">{{ p.content }}</p>
+          {% if p.images|length > 1 %}
+          <div class="carousel">
+            {% for img in p.images %}
+            <img src="{{ url_for('static', filename=img.path) }}" class="media">
+            {% endfor %}
+          </div>
+          {% elif p.image_path %}
+          <img src="{{ url_for('static', filename=p.image_path) }}" class="media">
+          {% endif %}
+          {% if p.video_path %}
+          <video src="{{ url_for('static', filename=p.video_path) }}" class="media" controls></video>
+          {% endif %}
+          <footer class="actions">
+            {% set liked = (current_user.is_authenticated and (p.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="likeBtn icon-btn {{ 'liked' if liked else '' }}" data-liked="{{ '1' if liked else '0' }}">♥ <span class="count likeCount">{{ p.likes|length }}</span></button>
+            <button class="commentBtn icon-btn">💬 <span class="count commentCount">{{ p.comments|length }}</span></button>
+            <button class="saveBtn icon-btn">🔖</button>
+            <button class="shareBtn icon-btn">⤴</button>
+          </footer>
+          <div class="comments hidden"></div>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="panel card glass hidden" id="panel-blocked">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackBlocked">← Back</button>
+        <h3>Blocked Accounts</h3>
+        <form method="post">
+          <input type="hidden" name="action" value="unblock_all">
+          <button class="danger" type="submit">Unblock All</button>
+        </form>
+      </div>
+      {% if blocked_users|length == 0 %}
+      <div class="empty-feed card glass"><h3>No blocked accounts</h3><p>Block users to hide their content.</p></div>
+      {% else %}
+      <div class="list">
+        <div class="user-grid">
+          {% for u in blocked_users %}
+          <div class="user-card glass">
+            <img class="avatar" src="{{ url_for('static', filename=(u.avatar_path or default_avatar)) }}">
+            <div class="meta">
+              <a class="username" href="{{ url_for('profile', username=u.username) }}">@{{ u.username }}</a>
+              <small>Blocked</small>
+            </div>
+            <form method="post" class="inline">
+              <input type="hidden" name="action" value="unblock_user">
+              <input type="hidden" name="user_id" value="{{ u.id }}">
+              <button class="secondary small" type="submit">Unblock</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    <div class="panel card glass hidden" id="panel-danger">
+      <div class="panel-header">
+        <button type="button" class="secondary back" id="settingsBackDanger">← Back</button>
+        <h3>Danger Zone</h3>
+      </div>
+      <form method="post" onsubmit="return confirm('Delete your account permanently?');">
+        <input type="hidden" name="action" value="delete_account">
+        <button class="danger" type="submit">Delete account</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

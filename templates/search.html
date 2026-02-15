@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="search card glass">
+  <div class="search-header">
+    <h3>Search</h3>
+    <form method="get" class="search-form{% if (users|length + posts|length + groups|length) > 0 %} has-results{% endif %}" autocomplete="off">
+      <span class="search-icon">🔎</span>
+      <input class="search-input" name="q" placeholder="Search users, posts, groups" value="{{ q }}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="none">
+      <button class="primary search-btn" type="submit"><span class="i">🔎</span><span>Search</span></button>
+    </form>
+    <div class="result-count">
+      <span>{{ users|length }} Users</span>
+      <span>{{ posts|length }} Posts</span>
+      <span>{{ groups|length }} Groups</span>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="searchTabUsers">Accounts</button>
+    <button class="tab" id="searchTabPosts">Posts</button>
+    <button class="tab" id="searchTabGroups">Groups</button>
+  </div>
+  <div id="searchUsers" class="tab-panel">
+    <div class="grid user-grid">
+      {% for u in users %}
+      <a class="user-card" href="{{ url_for('profile', username=u.username) }}">
+        <div class="avatar placeholder">{{ u.username[0] | upper }}</div>
+        <div class="meta">
+          <div class="name">@{{ u.username }}</div>
+        </div>
+      </a>
+      {% endfor %}
+      {% if users|length == 0 %}
+      <div class="empty">No users found</div>
+      {% endif %}
+    </div>
+  </div>
+  <div id="searchPosts" class="tab-panel hidden">
+    <div class="post-list">
+      {% for p in posts %}
+      <article class="post-card card glass">
+        <header class="post-header">
+          <div class="left">
+            {% if p.author.avatar_path %}
+            <img class="avatar" src="{{ url_for('static', filename=p.author.avatar_path) }}">
+            {% else %}
+            <div class="avatar placeholder">{{ p.author.username[0] | upper }}</div>
+            {% endif %}
+            <div class="meta">
+              <a href="{{ url_for('profile', username=p.author.username) }}" class="user">@{{ p.author.username }}</a>
+              <time>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+            </div>
+          </div>
+        </header>
+        <p class="content">{{ p.content[:140] }}</p>
+        {% if p.image_path %}
+        <img class="media" src="{{ url_for('static', filename=p.image_path) }}">
+        {% endif %}
+      </article>
+      {% endfor %}
+      {% if posts|length == 0 %}
+      <div class="empty">No posts found</div>
+      {% endif %}
+    </div>
+  </div>
+  <div id="searchGroups" class="tab-panel hidden">
+    <div class="grid group-grid">
+      {% for g in groups %}
+      <a class="group-card" href="{{ url_for('group_detail', group_id=g.id) }}">
+        <div class="meta">
+          <div class="name">{{ g.name }}</div>
+          <div class="desc">{{ g.description }}</div>
+        </div>
+      </a>
+      {% endfor %}
+      {% if groups|length == 0 %}
+      <div class="empty">No groups found</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="groups">
+  <div class="tabs">
+    <button class="tab active" id="groupsTabAll">All</button>
+    <button class="tab" id="groupsTabJoined">Joined</button>
+    <button class="tab" id="groupsTabCreate">Create</button>
+  </div>
+  <div id="groupsPanelAll" class="tab-panel">
+    <div class="grid group-grid">
+    {% for g in groups %}
+    <a class="group-card" href="{{ url_for('group_detail', group_id=g.id) }}">
+      {% if g.logo_path %}
+      <img class="avatar" src="{{ url_for('static', filename=g.logo_path) }}">
+      {% else %}
+      <div class="avatar placeholder">{{ g.name[0] | upper }}</div>
+      {% endif %}
+      <div class="meta">
+        <div class="name">{{ g.name }}</div>
+        <div class="desc">
+          {% if g.description %}
+            {{ g.description[:120] }}
+          {% else %}
+            This group was created by @{{ owners[g.id].username }}
+          {% endif %}
+        </div>
+        <small>{{ 'Private' if g.is_private else 'Public' }}</small>
+      </div>
+    </a>
+    {% endfor %}
+    {% if groups|length == 0 %}
+    <div class="empty">No groups yet</div>
+    {% endif %}
+    </div>
+  </div>
+  <div id="groupsPanelJoined" class="tab-panel hidden">
+    <div class="grid group-grid">
+      {% for g in joined_groups %}
+      <a class="group-card" href="{{ url_for('group_detail', group_id=g.id) }}">
+        {% if g.logo_path %}
+        <img class="avatar" src="{{ url_for('static', filename=g.logo_path) }}">
+        {% else %}
+        <div class="avatar placeholder">{{ g.name[0] | upper }}</div>
+        {% endif %}
+        <div class="meta">
+          <div class="name">{{ g.name }}</div>
+          <div class="desc">
+            {% if g.description %}
+              {{ g.description[:120] }}
+            {% else %}
+              This group was created by @{{ owners[g.id].username }}
+            {% endif %}
+          </div>
+          <small>{{ 'Private' if g.is_private else 'Public' }}</small>
+        </div>
+      </a>
+      {% endfor %}
+      {% if joined_groups|length == 0 %}
+      <div class="empty">You haven't joined any groups yet</div>
+      {% endif %}
+    </div>
+  </div>
+  <div id="groupsPanelCreate" class="tab-panel hidden">
+    <div class="card glass narrow">
+      <h3>Create group</h3>
+      <form method="post" enctype="multipart/form-data" class="group-create-form">
+        <input name="name" placeholder="Group name" minlength="5" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" required>
+        <textarea name="description" placeholder="Short bio (≤160 chars)" maxlength="160"></textarea>
+        <div class="row">
+          <label><input type="radio" name="is_private" value="0" checked> Public</label>
+          <label><input type="radio" name="is_private" value="1"> Private</label>
+        </div>
+        <div class="row">
+          <div class="file-picker">
+            <label for="createLogo" class="file-btn">🖼 Choose File</label>
+            <input id="createLogo" type="file" name="logo" accept="image/*">
+          </div>
+        </div>
+        <div class="preview-row" id="createLogoPreview"></div>
+        <button class="primary" type="submit">➕ Create</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

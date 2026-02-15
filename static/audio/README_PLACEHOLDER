@@ -1,0 +1,6 @@
+This directory is used for call sound assets:
+- discord_incoming.mp3
+- discord_outgoing.mp3
+- discord_end.mp3
+
+Place the actual audio files here on your server.

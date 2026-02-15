@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Palhub</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_v }}">
+</head>
+<body data-auth="{{ '1' if current_user.is_authenticated else '0' }}">
+  <div id="app-loader">
+    <div class="loader-visual">
+      <div class="logo">Palhub</div>
+      <div class="ring"></div>
+    </div>
+  </div>
+
+  <header class="top-nav glass">
+    <a class="brand" href="{{ url_for('index') }}">Palhub</a>
+    <form action="{{ url_for('search') }}" method="get" class="search-bar" autocomplete="off">
+      <span class="search-icon">🔎</span>
+      <input type="search" name="q" placeholder="Search" value="{{ q if q is defined }}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="none">
+    </form>
+    <div class="actions">
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('notifications_page') }}" class="notif icon-bell">🔔 <span id="notifDot" class="dot"></span></a>
+        <a href="{{ url_for('messages_home') }}" class="icon-chat">💬 <span id="msgDot" class="dot"></span></a>
+        <a href="{{ url_for('profile', username=current_user.username) }}" class="icon-profile">👤</a>
+        <a href="{{ url_for('settings_page') }}" class="icon-gear">⚙</a>
+      {% else %}
+        <a href="{{ url_for('login') }}">Login</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if not auth_page|default(false) %}
+  <aside class="sidebar glass">
+    <nav>
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="{{ url_for('reels_page') }}">Reels</a>
+      <a href="{{ url_for('groups_page') }}">Groups</a>
+      {% if current_user.is_authenticated and current_user.is_admin %}
+      <a href="{{ url_for('admin') }}">Admin</a>
+      {% endif %}
+    </nav>
+  </aside>
+  {% endif %}
+
+  <main id="content" class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if not auth_page|default(false) %}
+  <nav class="bottom-nav glass">
+    <a href="{{ url_for('index') }}">🏠</a>
+    <a href="{{ url_for('reels_page') }}">🎥</a>
+    <a href="#" id="openPostModal">➕</a>
+    <a href="{{ url_for('groups_page') }}">👥</a>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('profile', username=current_user.username) }}">👤</a>
+    {% else %}
+    <a href="{{ url_for('login') }}">🔐</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  <div id="toastContainer"></div>
+  <div id="pageTransition"></div>
+  <div id="globalCallSheet" class="global-call-sheet hidden">
+    <div class="gcs-card glass">
+      <div class="gcs-row">
+        <div class="avatar placeholder" id="globalCallAvatar">?</div>
+        <div class="gcs-titles">
+          <h3 id="globalCallUser">@user</h3>
+          <div id="globalCallState">Incoming call</div>
+        </div>
+      </div>
+      <div class="gcs-actions">
+        <button id="globalCallAccept" class="primary">Accept</button>
+        <button id="globalCallDecline" class="danger">Decline</button>
+      </div>
+      <div class="gcs-controls hidden">
+        <button id="gcsMute" class="circle large">🔇</button>
+        <button id="gcsCamera" class="circle large">📷</button>
+        <button id="gcsHang" class="circle large danger">✖</button>
+      </div>
+    </div>
+  </div>
+  <div id="callOverlay" class="call-overlay hidden">
+    <div class="overlay-bg"></div>
+    <div class="overlay-content">
+      <div class="overlay-header">
+        <div class="avatar placeholder" id="overlayAvatar">?</div>
+        <div class="overlay-titles">
+          <h3 id="overlayUser">@user</h3>
+          <div id="overlayState">Connecting…</div>
+        </div>
+      </div>
+            <div class="overlay-media">
+              <video id="localVideo" playsinline muted></video>
+              <video id="remoteVideo" playsinline></video>
+            </div>
+      <div class="overlay-controls">
+        <button id="overlayMute" class="circle large">🔇</button>
+        <button id="overlayCamera" class="circle large">📷</button>
+        <button id="overlayHang" class="circle large danger">✖</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="postModal" class="modal hidden">
+    <div class="modal-card glass">
+      <h3>Create post</h3>
+      <form action="{{ url_for('post_create') }}" method="post" enctype="multipart/form-data">
+        <textarea name="content" maxlength="500" placeholder="What's up? #hashtags" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <div class="row">
+          <input id="postImageFile" class="hidden-file" type="file" name="images" accept="image/*" multiple>
+          <label id="postImageLabel" for="postImageFile" class="file-btn icon-only secondary">🖼</label>
+          <input id="postVideoFile" class="hidden-file" type="file" name="video" accept="video/*">
+          <label id="postVideoLabel" for="postVideoFile" class="file-btn icon-only secondary">🎥</label>
+        </div>
+        <div id="postPreview" class="preview hidden">
+          <img id="postImagePreview" class="preview-media hidden" alt="">
+          <video id="postVideoPreview" class="preview-media hidden" playsinline controls></video>
+        </div>
+        <div class="composer-actions">
+          <div class="actions-left">
+            <button type="submit" class="primary btn-post"><span class="i">📝</span><span>Post</span></button>
+            <button type="button" id="closePostModal" class="btn-cancel"><span class="i">✖</span><span>Cancel</span></button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="captionSheet">
+    <div class="sheet-card">
+      <div class="sheet-handle"></div>
+      <div id="sheetContent"></div>
+      <button type="button" id="closeSheet" class="secondary">Close</button>
+    </div>
+  </div>
+  <div id="reelCommentsSheet">
+    <div class="sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="title">Comments</div>
+        <button type="button" id="closeReelComments" class="secondary">Close</button>
+      </div>
+      <div id="reelCommentsList"></div>
+      <form id="reelCommentForm" class="commentForm" autocomplete="off">
+        <input name="content" placeholder="Write a comment" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}?v={{ asset_v }}"></script>
+  <script>
+    (function(){
+      var L = document.getElementById('app-loader');
+      if (!L) return;
+      function hide(){ try { L.classList.add('fade-out'); setTimeout(function(){ L.style.display='none'; }, 350); } catch(e) { L.style.display='none'; } }
+      if (document.readyState === 'complete') { hide(); }
+      else {
+        window.addEventListener('load', hide, { once: true });
+        document.addEventListener('DOMContentLoaded', function(){ setTimeout(hide, 300); }, { once: true });
+        setTimeout(hide, 1500);
+      }
+    })();
+  </script>
+  <script>
+    const flashes = {{ get_flashed_messages()|tojson }};
+    if (Array.isArray(flashes) && flashes.length) {
+      window.addEventListener('load', () => {
+        flashes.forEach(m => { try { toast(m); } catch(e){} });
+      });
+    }
+  </script>
+</body>
+</html>

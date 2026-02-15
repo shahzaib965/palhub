@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="notifications card glass">
+  <div class="top">
+    <h3>Notifications</h3>
+    <form id="markAll" method="post" action="{{ url_for('notifications_mark_all_read') }}">
+      <button class="secondary">Mark all read</button>
+    </form>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="notifTabAll">All</button>
+    <button class="tab" id="notifTabMentions">Mentions{% if mentions_unread_count and mentions_unread_count > 0 %}<span class="dot inline-dot"></span>{% endif %}</button>
+    <button class="tab" id="notifTabRequests">Requests{% if requests_count and requests_count > 0 %}<span class="dot inline-dot"></span>{% endif %}</button>
+  </div>
+  <div id="notifAll" class="tab-panel">
+    <ul class="notif-list">
+      {% for n in items %}
+      <li class="notif {{ 'unread' if not n.is_read else '' }}">
+        {% if n.type == 'follow' %}
+          <div class="left">🤝</div>
+          <div class="right"><b>@{{ n.data }}</b> followed you <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></div>
+        {% elif n.type == 'unfollow' %}
+          <div class="left">👋</div>
+          <div class="right"><b>@{{ n.data }}</b> unfollowed you <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></div>
+        {% elif n.type == 'like' %}
+          {% set actor = n.data.split(':')[0] if ':' in n.data else n.data %}
+          {% set pid = n.data.split(':')[1] if ':' in n.data else '' %}
+          <div class="left">♥</div>
+          <a class="right" href="{{ url_for('go_post', pid=pid) }}"><b>@{{ actor }}</b> liked your post {{ pid }} <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+        {% elif n.type == 'comment' %}
+          {% set actor = n.data.split(':')[0] if ':' in n.data else n.data %}
+          {% set pid = n.data.split(':')[1] if ':' in n.data else '' %}
+          <div class="left">💬</div>
+          <a class="right" href="{{ url_for('go_post', pid=pid) }}"><b>@{{ actor }}</b> commented on your post {{ pid }} <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+        {% elif n.type == 'comment_like' %}
+          {% set actor = n.data.split(':')[0] if ':' in n.data else n.data %}
+          {% set pid = n.data.split(':')[1] if ':' in n.data else '' %}
+          <div class="left">♥</div>
+          <a class="right" href="{{ url_for('go_post', pid=pid) }}"><b>@{{ actor }}</b> liked your comment on post {{ pid }} <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+        {% elif n.type == 'mention' %}
+          {% set actor = n.data.split(':')[0] if ':' in n.data else n.data %}
+          {% set pid = n.data.split(':')[1] if ':' in n.data else '' %}
+          <div class="left">@</div>
+          <a class="right" href="{{ url_for('go_post', pid=pid) }}"><b>@{{ actor }}</b> mentioned you <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+        {% elif n.type == 'call' %}
+          <div class="left">📞</div>
+          <div class="right"><b>@{{ n.data }}</b> is calling you <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></div>
+        {% elif n.type == 'message' %}
+          <div class="left">💌</div>
+          <div class="right"><b>@{{ n.data }}</b> sent you a message <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></div>
+        {% endif %}
+      </li>
+      {% endfor %}
+      {% if items|length == 0 %}
+      <li class="empty">No notifications</li>
+      {% endif %}
+    </ul>
+  </div>
+  <div id="notifMentions" class="tab-panel hidden">
+    <ul class="notif-list">
+      {% for n in mentions %}
+      <li class="notif {{ 'unread' if not n.is_read else '' }}">
+        {% set actor = n.data.split(':')[0] if ':' in n.data else n.data %}
+        {% set pid = n.data.split(':')[1] if ':' in n.data else '' %}
+        <div class="left">@</div>
+        <a class="right" href="{{ url_for('go_post', pid=pid) }}"><b>@{{ actor }}</b> mentioned you in a comment <small>{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+      </li>
+      {% endfor %}
+      {% if mentions|length == 0 %}
+      <li class="empty">No mentions</li>
+      {% endif %}
+    </ul>
+  </div>
+  <div id="notifRequests" class="tab-panel hidden">
+    <ul class="notif-list">
+      {% for m in requests %}
+      <li class="notif">
+        <div class="left">👥</div>
+        <div class="right">
+          <b>@{{ users.get(m.user_id).username if users.get(m.user_id) }}</b> requested to join <b>{{ groups.get(m.group_id).name if groups.get(m.group_id) }}</b>
+          <small>{{ m.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+          <form class="requestForm inline" method="post" action="{{ url_for('api_group_request_approve', member_id=m.id) }}">
+            <button class="primary">Approve</button>
+          </form>
+          <form class="requestForm inline" method="post" action="{{ url_for('api_group_request_reject', member_id=m.id) }}">
+            <button class="danger">Reject</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+      {% for f in follow_requests %}
+      <li class="notif {{ 'unread' if not f.is_read else '' }}">
+        <div class="left">🤝</div>
+        <div class="right">
+          <b>@{{ f.data }}</b> followed you
+          <small>{{ f.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+          <form class="requestForm inline" method="post" action="{{ url_for('notifications_follow_back', username=f.data, notif_id=f.id) }}">
+            <button class="primary">Follow back</button>
+          </form>
+          <form class="requestForm inline" method="post" action="{{ url_for('notifications_mark_one_read', notif_id=f.id) }}">
+            <button class="secondary">Ignore</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+      {% if requests|length == 0 %}
+      {% if follow_requests|length == 0 %}
+      <li class="empty">No requests</li>
+      {% endif %}
+      {% endif %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

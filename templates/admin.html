@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="admin glass">
+  <h3>Admin</h3>
+  <table>
+    <thead><tr><th>User</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>@{{ u.username }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ 'Blocked' if u.blocked else 'Active' }}</td>
+        <td>
+          <form method="post" style="display:inline">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <input type="hidden" name="action" value="block">
+            <button class="danger">Block</button>
+          </form>
+          <form method="post" style="display:inline">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <input type="hidden" name="action" value="unblock">
+            <button class="secondary">Unblock</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

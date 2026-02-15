@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="auth">
+  <div class="auth-hero">
+    <div class="auth-decor orb orb-a"></div>
+    <div class="auth-decor orb orb-b"></div>
+    <div class="auth-decor orb orb-c"></div>
+  </div>
+  <div class="auth-card card glass">
+    <h2>Login</h2>
+    <form method="post" class="auth-form" autocomplete="off">
+      <div class="field">
+        <input name="username" placeholder="Username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16">
+      </div>
+      <div class="field pass">
+        <input id="loginPassword" name="password" type="password" placeholder="Password" required autocomplete="current-password">
+        <button type="button" class="toggle-pass" data-for="loginPassword" aria-label="Show/Hide">👁</button>
+      </div>
+      <button class="primary wide" type="submit">Login</button>
+    </form>
+    <div class="row between">
+      <a href="{{ url_for('register') }}" class="secondary">Create account</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="follows">
+  <div class="card glass follows-header">
+    <h3>{{ 'Followers' if mode == 'followers' else 'Following' }} of @{{ user.username }}</h3>
+    <form method="get" class="search-form" autocomplete="off">
+      <input name="q" placeholder="Search users" value="{{ q }}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="none">
+      <button class="primary" type="submit">Search</button>
+    </form>
+    <p class="hint">Shows up to 250 users alphabetically. Use Search for more.</p>
+  </div>
+  <div class="user-grid">
+    {% for u in users %}
+    <div class="user-card glass">
+      <a class="avatar-link" href="{{ url_for('profile', username=u.username) }}">
+        <img class="avatar" src="{{ url_for('static', filename=(u.avatar_path or default_avatar)) }}" alt="{{ u.username }} avatar">
+      </a>
+      <div class="meta">
+        <a class="username" href="{{ url_for('profile', username=u.username) }}">@{{ u.username }}</a>
+      </div>
+      <div class="actions">
+        <a class="secondary small" href="{{ url_for('profile', username=u.username) }}">View</a>
+      </div>
+    </div>
+    {% endfor %}
+    {% if users|length == 0 %}
+    <div class="user-card empty glass">No users to show.</div>
+    {% endif %}
+  </div>
+  <div class="follows-footer">
+    <a class="icon-btn" href="{{ url_for('search', q='') }}">Go to Search</a>
+    <a class="icon-btn" href="{{ url_for('profile', username=user.username) }}">Back to Profile</a>
+  </div>
+</section>
+{% endblock %}

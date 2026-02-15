@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="group-detail">
+  <div class="card glass">
+    <div class="group-header">
+      {% if group.logo_path %}
+      <img class="avatar" src="{{ url_for('static', filename=group.logo_path) }}">
+      {% else %}
+      <div class="avatar placeholder">{{ group.name[0] | upper }}</div>
+      {% endif %}
+      <div class="meta">
+        <h2>{{ group.name }}</h2>
+        <p class="muted">{{ 'Private' if group.is_private else 'Public' }}</p>
+        <p>{{ group.description }}</p>
+      </div>
+      <div class="actions">
+        {% if current_user.id == group.owner_id %}
+          <span class="badge">Owner</span>
+        {% else %}
+          {% if not membership %}
+            {% if group.is_private %}
+            <form method="post">
+              <input type="hidden" name="action" value="request_join">
+              <button class="primary">📝 Request join</button>
+            </form>
+            {% else %}
+            <form method="post">
+              <input type="hidden" name="action" value="join">
+              <button class="primary">➕ Join</button>
+            </form>
+            {% endif %}
+          {% elif membership.status == 'pending' %}
+          <span class="badge">Pending</span>
+          {% elif membership.status == 'accepted' %}
+          <form method="post" style="display:inline">
+            <input type="hidden" name="action" value="leave">
+            <button class="danger">Leave</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab" id="groupTabOverview">Overview</button>
+      <button class="tab active" id="groupTabPosts">Posts</button>
+      <button class="tab" id="groupTabMembers">Members</button>
+      {% if current_user.is_authenticated and current_user.id == group.owner_id %}
+      <button class="tab" id="groupTabManage">Manage</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="groupOverview" class="tab-panel hidden">
+    <div class="card glass">
+      <h3>About</h3>
+      <p>{{ group.description or ('This group was created by @' ~ owner.username) }}</p>
+    </div>
+  </div>
+
+  <div id="groupPosts" class="tab-panel">
+    {% if can_view_posts %}
+      {% if (current_user.id == group.owner_id) or (membership and membership.status == 'accepted' and (membership.can_post if membership else False)) %}
+      <div class="card glass">
+        <form method="post" enctype="multipart/form-data" class="group-post-form" autocomplete="off">
+          <input type="hidden" name="action" value="post">
+          <textarea name="content" maxlength="500" placeholder="Share something" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+          <div class="row">
+            <div class="file-picker">
+              <label for="groupPostImage" class="file-btn">🖼 Image</label>
+              <input id="groupPostImage" type="file" name="image" accept="image/*">
+            </div>
+            <div class="file-picker">
+              <label for="groupPostVideo" class="file-btn">🎬 Video</label>
+              <input id="groupPostVideo" type="file" name="video" accept="video/*">
+            </div>
+          </div>
+          <div class="preview-row" id="groupPostPreview"></div>
+          <button class="primary" type="submit">✍ Post</button>
+        </form>
+      </div>
+      {% endif %}
+      <div class="card glass group-posts-card">
+        <div class="list group-post-list">
+          {% for p in posts %}
+          <article id="post-{{ p.id }}" class="card glass" data-id="{{ p.id }}" data-group="1" data-owner="{{ '1' if current_user.is_authenticated and (p.user_id == current_user.id or group.owner_id == current_user.id) else '0' }}" data-has-media="{{ '1' if p.image_path or p.video_path else '0' }}">
+            <header class="post-header">
+              <div class="left">
+                {% if p.author %}
+                <img class="avatar" src="{{ url_for('static', filename=(p.author.avatar_path or default_avatar)) }}">
+                {% else %}
+                <span class="avatar placeholder">U</span>
+                {% endif %}
+                <div class="meta">
+                  {% if p.author %}
+                  <a href="{{ url_for('profile', username=p.author.username) }}" class="user">@{{ p.author.username }}</a>
+                  {% else %}
+                  <span class="user">@unknown</span>
+                  {% endif %}
+                  <time>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+                </div>
+              </div>
+              <div class="right">
+                {% if current_user.is_authenticated %}
+                  {% if p.user_id == current_user.id or group.owner_id == current_user.id %}
+                  <button class="editBtn secondary">Edit</button>
+                  {% endif %}
+                  {% if p.user_id == current_user.id or group.owner_id == current_user.id %}
+                  <button class="deleteBtn danger">Delete</button>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </header>
+            <p class="content">{{ p.content }}</p>
+            {% if p.image_path %}<img class="media" src="{{ url_for('static', filename=p.image_path) }}">{% endif %}
+            {% if p.video_path %}<video class="media" src="{{ url_for('static', filename=p.video_path) }}" controls></video>{% endif %}
+            <footer class="actions">
+              {% set liked = (current_user.is_authenticated and (p.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+              <button class="likeBtn icon-btn {{ 'liked' if liked else '' }}" data-liked="{{ '1' if liked else '0' }}">♥ <span class="count likeCount">{{ p.likes|length }}</span></button>
+              <button class="commentBtn icon-btn">💬 <span class="count commentCount">{{ p.comments|length }}</span></button>
+              <button class="shareBtn icon-btn">⤴</button>
+            </footer>
+            <div class="comments hidden">
+              {% set pid = p.pinned_comment_id or 0 %}
+              {% if pid %}
+              {% for c in p.comments if c.id == pid %}
+              <div class="comment pinned" data-id="{{ c.id }}">
+                {% if current_user.is_authenticated and (p.user_id == current_user.id or group.owner_id == current_user.id) %}
+                <button class="commentPin pin-btn" type="button">📌 Unpin</button>
+                {% endif %}
+                <a class="comment-user" href="{{ url_for('profile', username=c.user.username) }}">@{{ c.user.username }}</a><span class="pinned-badge">📌 Pinned</span> <span class="text">{{ c.content }}</span>
+                {% if current_user.is_authenticated and (current_user.id == c.user_id or current_user.id == group.owner_id or current_user.id == p.user_id) %}
+                <button class="commentDelete danger">Delete</button>
+                {% endif %}
+              </div>
+              {% endfor %}
+              {% endif %}
+              {% for c in p.comments if c.id != pid %}
+              <div class="comment" data-id="{{ c.id }}">
+                {% if current_user.is_authenticated and (p.user_id == current_user.id or group.owner_id == current_user.id) %}
+                <button class="commentPin pin-btn" type="button">📌 Pin</button>
+                {% endif %}
+                <a class="comment-user" href="{{ url_for('profile', username=c.user.username) }}">@{{ c.user.username }}</a> <span class="text">{{ c.content }}</span>
+                {% if current_user.is_authenticated and (current_user.id == c.user_id or current_user.id == group.owner_id or current_user.id == p.user_id) %}
+                <button class="commentDelete danger">Delete</button>
+                {% endif %}
+              </div>
+              {% endfor %}
+              {% if current_user.is_authenticated and ((current_user.id == group.owner_id) or (membership and membership.status == 'accepted' and membership.can_comment)) %}
+              <form class="commentForm" autocomplete="off">
+                <input name="content" placeholder="Write a comment" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button type="submit">Send</button>
+              </form>
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+          {% if posts|length == 0 %}
+          <div class="empty">No posts yet</div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+    <div class="card glass"><div class="empty">Posts are visible to approved members only.</div></div>
+    {% endif %}
+  </div>
+
+  <div id="groupMembers" class="tab-panel hidden">
+    <div class="card glass">
+      <h3>Members</h3>
+      {% if current_user.is_authenticated and current_user.id == group.owner_id %}
+      <h4>Requests</h4>
+      <ul class="user-list">
+        {% for m in members if m.status == 'pending' %}
+        <li>
+          @{{ (users.get(m.user_id).username if users.get(m.user_id) else m.user_id) }}
+          <form method="post" style="display:inline">
+            <input type="hidden" name="action" value="approve">
+            <input type="hidden" name="member_id" value="{{ m.id }}">
+            <button class="primary">✅ Approve</button>
+          </form>
+          <form method="post" style="display:inline">
+            <input type="hidden" name="action" value="reject">
+            <input type="hidden" name="member_id" value="{{ m.id }}">
+            <button class="danger">❌ Reject</button>
+          </form>
+        </li>
+        {% endfor %}
+        {% if (members|selectattr('status','equalto','pending')|list)|length == 0 %}
+        <li class="empty">No pending requests</li>
+        {% endif %}
+      </ul>
+      <h4>Permissions</h4>
+      <ul class="user-list">
+        {% for m in members if m.status == 'accepted' %}
+        <li>
+          @{{ (users.get(m.user_id).username if users.get(m.user_id) else m.user_id) }}
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="update_member">
+            <input type="hidden" name="member_id" value="{{ m.id }}">
+            <label><input type="checkbox" name="can_view" value="1" {{ 'checked' if m.can_view else '' }}> View</label>
+            <label><input type="checkbox" name="can_post" value="1" {{ 'checked' if m.can_post else '' }}> Post</label>
+            <label><input type="checkbox" name="can_comment" value="1" {{ 'checked' if m.can_comment else '' }}> Comment</label>
+            <button class="secondary" type="submit">💾 Save</button>
+          </form>
+        </li>
+        {% endfor %}
+        {% if (members|selectattr('status','equalto','accepted')|list)|length == 0 %}
+        <li class="empty">No members</li>
+        {% endif %}
+      </ul>
+      {% else %}
+      <div class="empty">Only the owner can manage members.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if current_user.is_authenticated and current_user.id == group.owner_id %}
+  <div id="groupManage" class="tab-panel hidden">
+    <div class="card glass">
+      <h3>Group settings</h3>
+      <form method="post" enctype="multipart/form-data" class="group-edit-form">
+        <input type="hidden" name="action" value="update_group">
+        <input name="name" placeholder="Group name" value="{{ group.name }}" minlength="5" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" required>
+        <textarea name="description" placeholder="Short bio (≤160 chars)" maxlength="160">{{ group.description }}</textarea>
+        <div class="row">
+          <label><input type="radio" name="is_private" value="0" {{ '' if group.is_private else 'checked' }}> Public</label>
+          <label><input type="radio" name="is_private" value="1" {{ 'checked' if group.is_private else '' }}> Private</label>
+        </div>
+        <div class="row">
+          <div class="file-picker">
+            <label for="groupLogo" class="file-btn">🖼 Choose File</label>
+            <input id="groupLogo" type="file" name="logo" accept="image/*">
+          </div>
+        </div>
+        <div class="preview-row" id="groupLogoPreview"></div>
+        <div class="row">
+          <button class="primary" type="submit">🖼 Update</button>
+        </div>
+      </form>
+      <h4>Bulk permissions</h4>
+      <form method="post" class="bulk-form">
+        <input type="hidden" name="action" value="bulk_update">
+        <label><input type="checkbox" name="bulk_can_view" value="1" checked> Allow view</label>
+        <label><input type="checkbox" name="bulk_can_post" value="1" checked> Allow post</label>
+        <label><input type="checkbox" name="bulk_can_comment" value="1" checked> Allow comment</label>
+            <button class="secondary" type="submit">⚙ Apply to all</button>
+      </form>
+      <form method="post" class="danger-zone">
+        <input type="hidden" name="action" value="delete_group">
+            <button class="danger" type="submit">🗑 Delete group</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

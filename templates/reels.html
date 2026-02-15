@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="reels">
+  <div class="reel-list">
+    {% for p in videos %}
+    <div class="reel glass" data-id="{{ p.id }}" data-pinned="{{ p.pinned_comment_id or 0 }}">
+      <video class="bg" src="{{ url_for('static', filename=p.video_path) }}" playsinline loop autoplay muted preload="metadata" aria-hidden="true"></video>
+      <video src="{{ url_for('static', filename=p.video_path) }}" playsinline loop autoplay preload="metadata" muted></video>
+      <div class="caption" data-full="{{ p.content|e }}">@{{ p.author.username }} — {{ p.content }}</div>
+      <footer class="actions">
+        <button class="soundBtn icon-btn">🔇</button>
+        {% set liked = (current_user.is_authenticated and (p.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+        <button class="likeBtn icon-btn {{ 'liked' if liked else '' }}" data-liked="{{ '1' if liked else '0' }}">♥ <span class="count likeCount">{{ p.likes|length }}</span></button>
+        <button class="commentBtn icon-btn">💬 <span class="count commentCount">{{ p.comments|length }}</span></button>
+        <button class="saveBtn icon-btn">🔖</button>
+        <button class="shareBtn icon-btn">⤴</button>
+      </footer>
+      <div class="comments hidden">
+        {% for c in p.comments|sort(attribute='votes_count', reverse=True) %}
+        <div class="comment" data-id="{{ c.id }}">
+          <b>@{{ c.user.username }}</b> <span class="text">{{ c.content }}</span>
+          <div class="comment-actions">
+            {% set cLiked = (current_user.is_authenticated and (c.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-like icon-btn {{ 'liked' if cLiked else '' }}" data-liked="{{ '1' if cLiked else '0' }}">♥ <span class="count cLikeCount">{{ c.likes|length }}</span></button>
+            {% set cVoted = (current_user.is_authenticated and (c.votes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-vote icon-btn {{ 'voted' if cVoted else '' }}" data-voted="{{ '1' if cVoted else '0' }}">⬆ <span class="count cVoteCount">{{ c.votes|length }}</span></button>
+            {% if current_user.is_authenticated %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentEdit secondary">Edit</button>
+              {% endif %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentDelete danger">Delete</button>
+              {% endif %}
+            {% endif %}
+            <button class="commentReply icon-btn">↩ Reply</button>
+          </div>
+          <form class="replyForm hidden" autocomplete="off"><input name="content" placeholder="Reply" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Send</button></form>
+          <div class="replies">
+            {% set rid = c.pinned_reply_id or 0 %}
+            {% if rid %}
+            {% for r in c.replies if r.id == rid %}
+            <div class="reply pinned" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Unpin Reply</button>{% endif %}</div>
+            {% endfor %}
+            {% endif %}
+            {% for r in c.replies if r.id != rid %}
+            <div class="reply" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and (current_user.id == r.user_id) %} <button class="replyDelete text-btn" type="button">Delete</button>{% endif %}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Pin Reply</button>{% endif %}</div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        {% if current_user.is_authenticated %}
+        <form class="commentForm">
+          <input name="content" placeholder="Write a comment" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit">Send</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

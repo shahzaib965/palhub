@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="feed">
+  {% if not single %}
+  <div class="composer glass card">
+    {% if current_user.is_authenticated %}
+    <form id="composerForm" enctype="multipart/form-data" autocomplete="off">
+      <div class="row">
+        <textarea name="content" maxlength="500" placeholder="Share something… #hashtags" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      </div>
+      <div class="row composer-actions">
+        <div class="actions-left">
+          <input id="imageInput" type="file" name="images" accept="image/*" multiple hidden>
+          <label class="file-btn secondary icon-only" for="imageInput" aria-label="Upload images">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="5" width="18" height="14" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M6 15l4-4 3 4 2-2 4 5H6z" fill="currentColor"/>
+              <circle cx="9" cy="10" r="2" fill="currentColor"/>
+            </svg>
+          </label>
+          
+          <input id="videoInput" type="file" name="video" accept="video/*" hidden>
+          <label class="file-btn secondary icon-only" for="videoInput" aria-label="Upload video">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="6" width="14" height="12" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="2"/>
+              <polygon points="10,9 15,12 10,15" fill="currentColor"/>
+              <rect x="19" y="9" width="2" height="6" fill="currentColor"/>
+            </svg>
+          </label>
+          
+        </div>
+        <button class="primary post-btn" type="submit" aria-label="Post">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div id="imagesPreview" class="preview-row"></div>
+      <div id="uploadBar" class="upload-bar hidden"><div id="uploadFill" class="fill"></div><span id="uploadPct">0%</span></div>
+    </form>
+    {% else %}
+    <div class="cta-login">
+      <h3>Start posting</h3>
+      <p>Sign in to share updates, photos, and reels.</p>
+      <div class="row">
+        <a class="primary" href="{{ url_for('login') }}">Login</a>
+        <a class="secondary" href="{{ url_for('register') }}">Create account</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if not single %}
+  <div id="skeleton">
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+  </div>
+  {% endif %}
+
+  <div id="feedList">
+    {% if posts|length == 0 %}
+    <div class="card glass empty-feed">
+      <h3>No posts yet</h3>
+      <p>Be the first to share something with the community.</p>
+      <a class="primary" href="#composerForm">➕ Create your first post</a>
+    </div>
+    {% endif %}
+    {% for p in posts %}
+    <article id="post-{{ p.id }}" class="card glass" data-id="{{ p.id }}" data-owner="{{ '1' if current_user.is_authenticated and current_user.id == p.user_id else '0' }}">
+      <header class="post-header">
+        <div class="left">
+          <img class="avatar" src="{{ url_for('static', filename=(p.author.avatar_path or default_avatar)) }}">
+          <div class="meta">
+            <a href="{{ url_for('profile', username=p.author.username) }}" class="user">@{{ p.author.username }}</a>
+            <time>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+          </div>
+        </div>
+        <div class="right">
+          {% if current_user.is_authenticated %}
+            {% if current_user.id == p.user_id %}
+            <button class="editBtn secondary">Edit</button>
+            {% endif %}
+            {% if current_user.id == p.user_id %}
+            <button class="deleteBtn danger">Delete</button>
+            {% else %}
+            <button class="blockBtn danger">Block</button>
+            {% endif %}
+          {% endif %}
+        </div>
+      </header>
+      <p class="content">{{ p.content }}</p>
+      {% if p.images|length > 1 %}
+      <div class="carousel">
+        {% for img in p.images %}
+        <img src="{{ url_for('static', filename=img.path) }}" class="media">
+        {% endfor %}
+      </div>
+      {% elif p.image_path %}
+      <img src="{{ url_for('static', filename=p.image_path) }}" class="media">
+      {% endif %}
+      {% if p.video_path %}
+      <video src="{{ url_for('static', filename=p.video_path) }}" class="media" controls></video>
+      {% endif %}
+      <footer class="actions">
+        {% set liked = (current_user.is_authenticated and (p.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+        <button class="likeBtn icon-btn {{ 'liked' if liked else '' }}" data-liked="{{ '1' if liked else '0' }}">♥ <span class="count likeCount">{{ p.likes|length }}</span></button>
+        <button class="commentBtn icon-btn">💬 <span class="count commentCount">{{ p.comments|length }}</span></button>
+        <button class="saveBtn icon-btn">🔖</button>
+        <button class="shareBtn icon-btn">⤴</button>
+      </footer>
+      <div class="comments hidden">
+        {% set pid = p.pinned_comment_id or 0 %}
+        {% if pid %}
+        {% for c in p.comments if c.id == pid %}
+        <div class="comment pinned" data-id="{{ c.id }}">
+          {% if current_user.is_authenticated and current_user.id == p.user_id %}
+          <button class="commentPin pin-btn" type="button">📌 Unpin</button>
+          {% endif %}
+          <a class="comment-user" href="{{ url_for('profile', username=c.user.username) }}">@{{ c.user.username }}</a><span class="pinned-badge">📌 Pinned</span> <span class="text">{{ c.content }}</span>
+          <div class="comment-actions">
+            {% set cLiked = (current_user.is_authenticated and (c.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-like icon-btn {{ 'liked' if cLiked else '' }}" data-liked="{{ '1' if cLiked else '0' }}">♥ <span class="count cLikeCount">{{ c.likes|length }}</span></button>
+            {% set cVoted = (current_user.is_authenticated and (c.votes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-vote icon-btn {{ 'voted' if cVoted else '' }}" data-voted="{{ '1' if cVoted else '0' }}">⬆ <span class="count cVoteCount">{{ c.votes|length }}</span></button>
+            {% if current_user.is_authenticated %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentEdit secondary">Edit</button>
+              {% endif %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentDelete danger">Delete</button>
+              {% endif %}
+            {% endif %}
+            <button class="commentReply icon-btn">↩ Reply</button>
+          </div>
+          <form class="replyForm hidden"><input name="content" placeholder="Reply"><button type="submit">Send</button></form>
+          <div class="replies">
+            {% set rid = c.pinned_reply_id or 0 %}
+            {% if rid %}
+            {% for r in c.replies if r.id == rid %}
+            <div class="reply pinned" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Unpin Reply</button>{% endif %}</div>
+            {% endfor %}
+            {% endif %}
+            {% for r in c.replies if r.id != rid %}
+            <div class="reply" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and (current_user.id == r.user_id) %} <button class="replyDelete text-btn" type="button">Delete</button>{% endif %}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Pin Reply</button>{% endif %}</div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% for c in (p.comments|sort(attribute='votes_count', reverse=True)) if c.id != pid %}
+        <div class="comment" data-id="{{ c.id }}">
+          {% if current_user.is_authenticated and current_user.id == p.user_id %}
+          <button class="commentPin pin-btn" type="button">📌 Pin</button>
+          {% endif %}
+          <a class="comment-user" href="{{ url_for('profile', username=c.user.username) }}">@{{ c.user.username }}</a> <span class="text">{{ c.content }}</span>
+          <div class="comment-actions">
+            {% set cLiked2 = (current_user.is_authenticated and (c.likes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-like icon-btn {{ 'liked' if cLiked2 else '' }}" data-liked="{{ '1' if cLiked2 else '0' }}">♥ <span class="count cLikeCount">{{ c.likes|length }}</span></button>
+            {% set cVoted2 = (current_user.is_authenticated and (c.votes|selectattr('user_id', 'equalto', current_user.id)|list|length)) %}
+            <button class="comment-vote icon-btn {{ 'voted' if cVoted2 else '' }}" data-voted="{{ '1' if cVoted2 else '0' }}">⬆ <span class="count cVoteCount">{{ c.votes|length }}</span></button>
+            {% if current_user.is_authenticated %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentEdit secondary">Edit</button>
+              {% endif %}
+              {% if current_user.id == c.user_id %}
+              <button class="commentDelete danger">Delete</button>
+              {% endif %}
+            {% endif %}
+            <button class="commentReply icon-btn">↩ Reply</button>
+          </div>
+          <form class="replyForm hidden"><input name="content" placeholder="Reply"><button type="submit">Send</button></form>
+          <div class="replies">
+            {% set rid2 = c.pinned_reply_id or 0 %}
+            {% if rid2 %}
+            {% for r in c.replies if r.id == rid2 %}
+            <div class="reply pinned" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Unpin Reply</button>{% endif %}</div>
+            {% endfor %}
+            {% endif %}
+            {% for r in c.replies if r.id != rid2 %}
+            <div class="reply" data-id="{{ r.id }}"><b>@{{ r.user.username }}</b> {{ r.content }}{% if current_user.is_authenticated and (current_user.id == r.user_id) %} <button class="replyDelete text-btn" type="button">Delete</button>{% endif %}{% if current_user.is_authenticated and current_user.id == p.user_id %} <button class="replyPin pin-btn" type="button">📌 Pin Reply</button>{% endif %}</div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        {% if current_user.is_authenticated %}
+        <form class="commentForm" autocomplete="off">
+          <input name="content" placeholder="Write a comment" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit">Send</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% if not single %}<div id="feedEndSentinel"></div>{% endif %}
+</section>
+
+{% if not single %}
+<aside class="rightbar">
+  <div class="card glass">
+    <h3>About Palhub</h3>
+    <p>Palhub is a social platform made for people to connect, share their thoughts, and be part of communities. It’s a place where you can post, interact, discover others, and build real connections with people who share your interests.</p>
+  </div>
+</aside>
+{% endif %}
+
+{% endblock %}
